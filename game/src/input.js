@@ -2,7 +2,7 @@
 import { VIEW } from './config.js';
 import { clamp } from './random.js';
 import { startCharge, releaseCast, tryHook } from './fishing.js';
-import { ensureAudio } from './audio.js';
+import { ensureAudio, setMuted } from './audio.js';
 
 export function attachInput(canvas, s, onAction) {
   const toGame = (e) => {
@@ -15,7 +15,7 @@ export function attachInput(canvas, s, onAction) {
   canvas.addEventListener('mousemove', (e) => {
     const p = toGame(e);
     s.mouse.x = p.x; s.mouse.y = p.y;
-    if (s.screen === 'fish' && (s.phase === 'idle' || s.phase === 'charging')) {
+    if (s.screen === 'fish' && !s.paused && !s.showHelp && (s.phase === 'idle' || s.phase === 'charging')) {
       s.aimX = clamp(p.x, 330, 872);
     }
   });
@@ -23,6 +23,10 @@ export function attachInput(canvas, s, onAction) {
     ensureAudio();
     const p = toGame(e);
     s.mouse.x = p.x; s.mouse.y = p.y;
+    // An open overlay swallows the click that dismisses it, so resuming or
+    // closing help never also presses a button or starts a cast underneath.
+    if (s.showHelp) { s.showHelp = false; s.mouse.down = false; return; }
+    if (s.paused) { s.paused = false; s.mouse.down = false; return; }
     const hit = [...s.buttons].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
     if (hit) { onAction(hit.id); return; }
     s.mouse.down = true;
@@ -31,7 +35,8 @@ export function attachInput(canvas, s, onAction) {
     else if (s.phase === 'waiting' || s.phase === 'bite') tryHook(s);
   });
   window.addEventListener('mouseup', () => {
-    if (s.mouse.down && s.phase === 'charging') releaseCast(s);
+    // Releasing while paused / in help must not throw the charged cast.
+    if (!s.paused && !s.showHelp && s.mouse.down && s.phase === 'charging') releaseCast(s);
     s.mouse.down = false;
   });
   window.addEventListener('keydown', (e) => {
@@ -39,6 +44,22 @@ export function attachInput(canvas, s, onAction) {
     if (e.repeat) return;
     const key = e.key.toLowerCase();
     s.keys[key] = true;
+    // Mute works everywhere, overlays included: it is the one key a player
+    // reaches for without wanting to disturb anything else.
+    if (key === 'm') { s.muted = !s.muted; setMuted(s.muted); return; }
+    // Overlays take the keyboard while open, so L/B/space/spot keys cannot
+    // act on the game hidden underneath them.
+    if (s.showHelp) {
+      if (key === 'h' || key === 'escape') s.showHelp = false;
+      return;
+    }
+    if (s.paused) {
+      if (key === 'p' || key === 'escape' || key === 'enter') s.paused = false;
+      return;
+    }
+    if (key === 'h') { s.showHelp = true; return; }
+    // Pause is fish-screen only; on log/shop Esc keeps its old job (back).
+    if ((key === 'p' || key === 'escape') && s.screen === 'fish') { s.paused = true; return; }
     if (key === ' ') {
       e.preventDefault();
       if (s.screen === 'fish') {
@@ -59,6 +80,6 @@ export function attachInput(canvas, s, onAction) {
   window.addEventListener('keyup', (e) => {
     const key = e.key.toLowerCase();
     s.keys[key] = false;
-    if (key === ' ' && s.phase === 'charging') releaseCast(s);
+    if (key === ' ' && s.phase === 'charging' && !s.paused && !s.showHelp) releaseCast(s);
   });
 }

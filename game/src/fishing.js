@@ -284,7 +284,9 @@ export function update(s, dt) {
     if (sh.x > 890) sh.dir = -1;
     if (sh.x < 300) sh.dir = 1;
   }
-  if (s.screen !== 'fish' || s.frozen) return;
+  // Paused / reading help: ambient life above keeps moving, but cast, bite
+  // and fight timers hold still so an overlay never costs the player a fish.
+  if (s.screen !== 'fish' || s.frozen || s.paused || s.showHelp) return;
   const holding = s.mouse.down || s.keys[' '];
   if (s.phase === 'charging') {
     s.power += s.powerDir * dt * 95;

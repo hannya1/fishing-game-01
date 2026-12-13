@@ -536,7 +536,14 @@ function topHud() {
   ctx.fillStyle = '#b8860b';
   ctx.beginPath(); ctx.arc(726, 36, 9, 0, 6.29); ctx.fill();
   text(`${S.coins}`, 748, 36, 21, '#ffe9a8', 'left', 900);
-  text(`Caught ${S.totalCaught}`, 874, 36, 18, '#bfe0f2', 'right', 800);
+  if (S.muted) {
+    // Two short lines in the Caught corner, so the indicator fits the HUD
+    // strip without pushing the coin purse or spot name around.
+    text(`Caught ${S.totalCaught}`, 874, 25, 16, '#bfe0f2', 'right', 800);
+    text('🔇 MUTED (M)', 874, 47, 14, '#ff8a7a', 'right', 900);
+  } else {
+    text(`Caught ${S.totalCaught}`, 874, 36, 18, '#bfe0f2', 'right', 800);
+  }
   // spot tabs
   SPOTS.forEach((spot, i) => {
     const x = 12 + i * 222, y = 70;
@@ -551,7 +558,7 @@ function topHud() {
 function messageBar() {
   panel(12, 704, 878, 38, 'rgba(10,26,40,0.82)');
   text(S.message, 28, 723, 18, '#f4f9fc', 'left', 700);
-  text('Hold/Space cast+reel · L log · B shop', 874, 723, 15, '#9fc4d8', 'right', 700);
+  text('Hold/Space cast · L log · B shop · ? H help', 874, 723, 15, '#9fc4d8', 'right', 700);
 }
 
 function sidebar() {
@@ -760,36 +767,77 @@ function seasonEndScreen() {
   button('restart', 466, 500, 220, 56, '↻ NEW SEASON', { size: 19 });
 }
 
+// Pause and help dim only the scene, like the caught card: the sidebar
+// ledger stays readable and the player keeps their bearings.
+function pauseOverlay() {
+  ctx.fillStyle = 'rgba(6,16,26,0.55)';
+  ctx.fillRect(0, 0, SW, H);
+  panel(251, 268, 400, 214, 'rgba(13,36,54,0.97)', 'rgba(255,215,94,0.55)', 20);
+  text('⏸ PAUSED', 451, 330, 46, '#ffe9a8', 'center', 900);
+  text(`Day ${S.day} · ${fmtClock(S.clock)} · ${spotOf(S).name}`, 451, 378, 18, '#bfe0f2', 'center', 700);
+  text('Click or press P / Esc / Enter to resume', 451, 426, 18, '#e8f2f8', 'center', 700);
+}
+
+function helpOverlay() {
+  ctx.fillStyle = 'rgba(6,16,26,0.62)';
+  ctx.fillRect(0, 0, SW, H);
+  panel(151, 104, 600, 542, 'rgba(13,36,54,0.97)', 'rgba(255,215,94,0.55)', 20);
+  text('🎣 HOW TO FISH', 451, 150, 34, '#ffe9a8', 'center', 900);
+  const rows = [
+    ['Mouse / ← →', 'Aim — land on the golden ripple'],
+    ['Hold + release', 'Charge power, release to cast'],
+    ['Click / Space', 'Hook on BITE! — nibbles spook fish'],
+    ['Hold / release', 'Reel / ease off — mind the tension'],
+    ['1 – 4', 'Switch fishing spot'],
+    ['L', 'Catch log'],
+    ['B', 'Dock shop'],
+    ['P / Esc', 'Pause / resume'],
+    ['M', 'Mute / unmute sound'],
+    ['H', 'Show / hide this help'],
+  ];
+  rows.forEach(([key, what], i) => {
+    const y = 206 + i * 40;
+    text(key, 336, y, 18, '#ffd75e', 'right', 900);
+    text(what, 360, y, 18, '#e8f2f8', 'left', 600);
+  });
+  text('Press H or Esc, or click, to close', 451, 612, 17, '#9fc4d8', 'center', 700);
+}
+
 export function render(c, s) {
   ctx = c; S = s;
   s.buttons = [];
   ctx.clearRect(0, 0, W, H);
-  if (s.screen === 'title') { titleScreen(); sidebar(); return; }
-  if (s.screen === 'log') { logScreen(); sidebar(); return; }
-  if (s.screen === 'shop') { shopScreen(); sidebar(); return; }
-  if (s.screen === 'dayend') { dayEndScreen(); sidebar(); return; }
-  if (s.screen === 'seasonend') { seasonEndScreen(); sidebar(); return; }
-  skyAndWater();
-  spotProps();
-  aimMarker();
-  dockAndFisher();
-  if (s.phase === 'fighting') fightScene();
-  lineAndBobber();
-  effects();
-  if (s.phase === 'bite') {
-    const r = 44 + Math.sin(s.time * 14) * 9;
-    ctx.strokeStyle = '#ffdf6b'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.ellipse(s.bobber.x, s.bobber.y, r, r * 0.42, 0, 0, 6.29); ctx.stroke();
-    text('!', s.bobber.x, s.bobber.y - 74, 64, '#ffdf6b', 'center', 900);
+  if (s.screen === 'title') { titleScreen(); sidebar(); }
+  else if (s.screen === 'log') { logScreen(); sidebar(); }
+  else if (s.screen === 'shop') { shopScreen(); sidebar(); }
+  else if (s.screen === 'dayend') { dayEndScreen(); sidebar(); }
+  else if (s.screen === 'seasonend') { seasonEndScreen(); sidebar(); }
+  else {
+    skyAndWater();
+    spotProps();
+    aimMarker();
+    dockAndFisher();
+    if (s.phase === 'fighting') fightScene();
+    lineAndBobber();
+    effects();
+    if (s.phase === 'bite') {
+      const r = 44 + Math.sin(s.time * 14) * 9;
+      ctx.strokeStyle = '#ffdf6b'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(s.bobber.x, s.bobber.y, r, r * 0.42, 0, 0, 6.29); ctx.stroke();
+      text('!', s.bobber.x, s.bobber.y - 74, 64, '#ffdf6b', 'center', 900);
+    }
+    if (s.phase === 'idle') {
+      panel(306, 560, 380, 52, 'rgba(10,26,40,0.85)', 'rgba(255,215,94,0.5)');
+      text('HOLD mouse / SPACE to charge your cast', 496, 586, 19, '#ffe9a8', 'center', 800);
+    }
+    topHud();
+    if (s.phase === 'fighting') fightHud();
+    else messageBar();
+    toast();
+    if (s.phase === 'caught') caughtCard();
+    sidebar();
   }
-  if (s.phase === 'idle') {
-    panel(306, 560, 380, 52, 'rgba(10,26,40,0.85)', 'rgba(255,215,94,0.5)');
-    text('HOLD mouse / SPACE to charge your cast', 496, 586, 19, '#ffe9a8', 'center', 800);
-  }
-  topHud();
-  if (s.phase === 'fighting') fightHud();
-  else messageBar();
-  toast();
-  if (s.phase === 'caught') caughtCard();
-  sidebar();
+  // Overlays last so they sit above every screen; help above pause.
+  if (s.paused) pauseOverlay();
+  if (s.showHelp) helpOverlay();
 }

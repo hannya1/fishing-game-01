@@ -4,7 +4,7 @@ import { update, resolveCatch, buyOrEquip, selectSpot, nextDay, showToast } from
 import { render } from './render.js';
 import { attachInput } from './input.js';
 import { applyShot } from './shots.js';
-import { sfx } from './audio.js';
+import { sfx, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') || 20261213);
@@ -37,6 +37,7 @@ function onAction(id) {
     s.phase = 'idle';
   } else if (id === 'restart') {
     Object.assign(state, createState(seed + Math.floor(Math.random() * 100000)));
+    setMuted(state.muted); // fresh state starts unmuted; keep the gain in step
     state.screen = 'fish';
     showToast(state, 'NEW SEASON', 'Day 1 — first light on the harbor');
   } else if (id.startsWith('spot:')) selectSpot(s, id.slice(5));
@@ -65,6 +66,7 @@ window.__mistfall = {
       screen: s.screen, phase: s.phase, day: s.day, clock: s.clock, coins: s.coins,
       level: s.level, totalCaught: s.totalCaught, casts: s.casts, spotId: s.spotId,
       earnedToday: s.earnedToday, earnedSeason: s.earnedSeason, won: s.won,
+      paused: s.paused, showHelp: s.showHelp, muted: s.muted,
       hooked: s.hooked ? { name: s.hooked.species.name, dist: s.hooked.dist, tension: s.hooked.tension, mood: s.hooked.mood } : null,
       lastCatch: s.lastCatch ? s.lastCatch.species.name : null,
       buttons: s.buttons.map((b) => ({ ...b })),

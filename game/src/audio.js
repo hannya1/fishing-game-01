@@ -1,7 +1,9 @@
 // Synthesized sound: no audio files, everything is oscillators and filtered noise.
+const MASTER_GAIN = 0.5;
 let ctx = null;
 let master = null;
 let ambientStarted = false;
+let muted = false;
 
 export function ensureAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -9,9 +11,17 @@ export function ensureAudio() {
   if (!AC) return;
   ctx = new AC();
   master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = muted ? 0 : MASTER_GAIN; // a mute set before first sound still holds
   master.connect(ctx.destination);
   startWaves();
+}
+
+// One master gain feeds every sfx and the ambient waves, so muting here
+// silences the whole game; the short ramp avoids a click on toggle.
+export function setMuted(next) {
+  muted = !!next;
+  if (!master) return; // remembered above, applied when audio first starts
+  master.gain.setTargetAtTime(muted ? 0 : MASTER_GAIN, ctx.currentTime, 0.02);
 }
 
 function tone(freq, dur, type = 'sine', vol = 0.2, slideTo = null, delay = 0) {

@@ -48,6 +48,8 @@ export function createState(seed) {
     won: false,
     freePlay: false,
     muted: false,
+    paused: false, // fish-screen overlay; fishing timers hold, ambient runs
+    showHelp: false, // controls overlay; same freeze as paused
   };
 }
 
